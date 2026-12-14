@@ -25,13 +25,30 @@ private const val MAX_WIDTH_FRACTION = 0.4f
 // The camera hole at the top centre of the window, or null when the top cutout is off-centre,
 // too wide for an island, or absent (including after rotating it to a side edge).
 internal fun View.centerTopCutoutHole(): Rect? {
-    val cutout = rootWindowInsets?.displayCutout ?: return null
-    val top = cutout.boundingRectTop.takeUnless { it.isEmpty } ?: return null
     val width = rootView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
     if (width <= 0) return null
-    if (top.exactCenterX() / width !in CENTER_MIN_FRACTION..CENTER_MAX_FRACTION) return null
-    val hole = cutout.holeWithin(top)
-    return hole.takeIf { it.width() <= width * MAX_WIDTH_FRACTION }
+
+    val cutout = rootWindowInsets?.displayCutout
+    val top = cutout?.boundingRectTop?.takeUnless { it.isEmpty }
+    if (cutout != null && top != null) {
+        if (top.exactCenterX() / width !in CENTER_MIN_FRACTION..CENTER_MAX_FRACTION) return null
+        val hole = cutout.holeWithin(top)
+        return hole.takeIf { it.width() <= width * MAX_WIDTH_FRACTION }
+    }
+
+    // Virtual center hole for non-cutout devices
+    val density = resources.displayMetrics.density
+    val topPaddingPx = 0
+    val virtualWidthPx = (14f * density).toInt()
+    val virtualHeightPx = (18f * density).toInt()
+    val centerX = width / 2
+    val halfWidth = virtualWidthPx / 2
+    return Rect(
+        centerX - halfWidth,
+        topPaddingPx,
+        centerX + halfWidth,
+        topPaddingPx + virtualHeightPx
+    )
 }
 
 // Clipped to the edge's bounding rect, so a second hole elsewhere does not widen it.
