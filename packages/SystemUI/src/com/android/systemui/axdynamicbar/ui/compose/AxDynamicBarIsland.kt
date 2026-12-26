@@ -75,6 +75,7 @@ import com.android.systemui.axdynamicbar.shared.SpaceXs
 import com.android.systemui.axdynamicbar.shared.SpaceXxs
 import com.android.systemui.axdynamicbar.shared.TsBadge
 import com.android.systemui.axdynamicbar.shared.boundsOnScreen
+import com.android.systemui.axdynamicbar.shared.hasRealTopCutout
 import com.android.systemui.axdynamicbar.shared.rememberCenterCutoutHole
 import com.android.systemui.axdynamicbar.shared.tint
 import com.android.systemui.axdynamicbar.shared.toScaledBitmap
@@ -174,13 +175,20 @@ internal fun IslandPill(
 ) {
     val view = LocalView.current
     val density = LocalDensity.current
-    val gap = with(density) { hole.width().toDp() } + IslandLensPadding * 2
+    val isRealCutout = view.hasRealTopCutout()
+    val gap = if (isRealCutout) {
+        (with(density) { hole.width().toDp() } + IslandLensPadding * 2)
+            .coerceAtLeast(IslandMinGap)
+    } else {
+        IslandSpacing
+    }
     val height = (with(density) { hole.height().toDp() } + 8.dp)
         .coerceIn(IslandMinHeight, IslandMaxHeight)
     val accent = toneFor(event).tint
 
     CameraSplitRow(
-        gap = gap.coerceAtLeast(IslandMinGap),
+        gap = gap,
+        isRealCutout = isRealCutout,
         modifier = Modifier
             .onGloballyPositioned { onPositioned(it.boundsOnScreen(view)) }
             .onSizeChanged { onWidth(it.width) }
@@ -505,6 +513,7 @@ private fun IslandTeamBadge(name: String, icon: android.graphics.drawable.Drawab
 @Composable
 private fun CameraSplitRow(
     gap: Dp,
+    isRealCutout: Boolean,
     modifier: Modifier,
     leading: @Composable () -> Unit,
     trailing: @Composable () -> Unit,
@@ -522,8 +531,12 @@ private fun CameraSplitRow(
         val side = Constraints(maxWidth = sideMax, maxHeight = constraints.maxHeight)
         val start = leadingItems.first().measure(side)
         val end = trailingItems.first().measure(side)
-        val sideWidth = maxOf(start.width, end.width, IslandSpacing.roundToPx())
-        val width = (sideWidth * 2 + gapPx).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val width = if (isRealCutout) {
+            val sideWidth = maxOf(start.width, end.width, IslandSpacing.roundToPx())
+            (sideWidth * 2 + gapPx).coerceIn(constraints.minWidth, constraints.maxWidth)
+        } else {
+            (start.width + gapPx + end.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+        }
         val height = constraints.minHeight.coerceAtLeast(maxOf(start.height, end.height))
         layout(width, height) {
             start.placeRelative(0, (height - start.height) / 2)
