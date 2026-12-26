@@ -80,3 +80,8 @@ internal fun rememberCenterCutoutHole(): Rect? {
     }
     return hole
 }
+
+internal fun View.hasRealTopCutout(): Boolean {
+    val top = rootWindowInsets?.displayCutout?.boundingRectTop
+    return top != null && !top.isEmpty
+}
